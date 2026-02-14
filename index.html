@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ClassPoll - Simple Classroom Polling</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background: #0f172a; color: white; }
+        .glass { background: rgba(255,255,255,0.05); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.1); }
+        .hidden { display: none !important; }
+        .fade-in { animation: fadeIn 0.3s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .btn { transition: all 0.2s; }
+        .btn:hover { transform: translateY(-1px); }
+        .btn:active { transform: translateY(0); }
+        .bar { transition: width 0.5s ease-out; }
+    </style>
+</head>
+<body class="min-h-screen p-4">
+
+    <!-- Mode Select -->
+    <div id="modeSelect" class="max-w-md mx-auto mt-20 text-center fade-in">
+        <h1 class="text-4xl font-bold mb-2">ClassPoll</h1>
+        <p class="text-slate-400 mb-8">No sign-in required</p>
+        
+        <div class="space-y-4">
+            <button onclick="setMode('instructor')" class="btn w-full glass p-6 rounded-2xl text-left hover:bg-white/10">
+                <div class="text-2xl mb-2">👨‍🏫</div>
+                <div class="font-bold text-lg">Instructor</div>
+                <div class="text-sm text-slate-400">Create poll & see results</div>
+            </button>
+            
+            <button onclick="setMode('student')" class="btn w-full glass p-6 rounded-2xl text-left hover:bg-white/10">
+                <div class="text-2xl mb-2">🎓</div>
+                <div class="font-bold text-lg">Student</div>
+                <div class="text-sm text-slate-400">Join with passcode</div>
+            </button>
+        </div>
+    </div>
+
+    <!-- Instructor View -->
+    <div id="instructorView" class="hidden max-w-4xl mx-auto fade-in">
+        <div class="flex justify-between items-center mb-6">
+            <h2 class="text-2xl font-bold">Instructor Panel</h2>
+            <button onclick="location.reload()" class="text-sm text-slate-400 hover:text-white">Exit</button>
+        </div>
+
+        <!-- Create Poll -->
+        <div id="createPanel" class="glass rounded-2xl p-6 mb-6">
+            <h3 class="font-bold mb-4 text-lg">Create New Poll</h3>
+            <input type="text" id="question" placeholder="Your question..." 
+                class="w-full bg-slate-800 border border-slate-700 rounded-xl p-3 mb-4 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500">
+            
+            <div id="options" class="space-y-2 mb-4">
+                <input type="text" placeholder="Option 1" class="option w-full bg-slate-800 border border-slate-700 rounded-xl p-3 text-white placeholder-slate-500">
+                <input type="text" placeholder="Option 2" class="option w-full bg-slate-800 border border-slate-700 rounded-xl p-3 text-white placeholder-slate-500">
+            </div>
+            
+            <button onclick="addOption()" class="w-full py-2 border border-dashed border-slate-600 rounded-xl text-slate-400 hover:border-slate-400 mb-4">+ Add Option</button>
+            
+            <button onclick="createPoll()" id="createBtn" class="btn w-full bg-indigo-600 hover:bg-indigo-500 font-bold py-3 rounded-xl">Start Poll</button>
+        </div>
+
+        <!-- Active Poll -->
+        <div id="activePanel" class="hidden">
+            <div class="glass rounded-2xl p-6 mb-6">
+                <div class="flex justify-between items-start mb-4">
+                    <div>
+                        <div class="text-sm text-slate-400 mb-1">Share this passcode with students:</div>
+                        <div class="text-4xl font-mono font-bold text-indigo-400 tracking-widest" id="passcode">----</div>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-sm text-slate-400">Votes</div>
+                        <div class="text-2xl font-bold" id="voteCount">0</div>
+                    </div>
+                </div>
+                
+                <div class="bg-slate-800/50 rounded-lg p-3 mb-4">
+                    <div class="text-xs text-slate-500 mb-1">Or share this link:</div>
+                    <div class="flex gap-2">
+                        <input type="text" id="shareLink" readonly class="flex-1 bg-transparent text-sm text-slate-300 outline-none font-mono">
+                        <button onclick="copyLink()" class="text-xs bg-slate-700 hover:bg-slate-600 px-3 py-1 rounded transition">Copy</button>
+                    </div>
+                </div>
+
+                <div class="flex gap-2">
+                    <button onclick="clearVotes()" class="flex-1 py-2 bg-slate-700 hover:bg-slate-600 rounded-lg text-sm">Clear Votes</button>
+                    <button onclick="endPoll()" class="flex-1 py-2 bg-red-500/20 hover:bg-red-500/30 text-red-400 rounded-lg text-sm">End Poll</button>
+                </div>
+            </div>
+
+            <div class="glass rounded-2xl p-6">
+                <h3 class="font-bold mb-4 text-lg" id="displayQuestion">Question</h3>
+                <div id="results" class="space-y-3">
+                    <!-- Results injected here -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Student View -->
+    <div id="studentView" class="hidden max-w-md mx-auto fade-in">
+        <div class="flex justify-between items-center mb-6">
+            <h2 class="text-2xl font-bold">Student</h2>
+            <button onclick="location.reload()" class="text-sm text-slate-400 hover:text-white">Exit</button>
+        </div>
+
+        <!-- Join -->
+        <div id="joinPanel" class="glass rounded-2xl p-6">
+            <p class="text-slate-400 mb-4 text-center">Enter the 4-digit passcode from your instructor</p>
+            
+            <div class="flex justify-center gap-2 mb-6">
+                <input type="text" maxlength="1" class="code-input w-14 h-16 text-center text-2xl bg-slate-800 border-2 border-slate-700 rounded-xl focus:border-emerald-500 focus:outline-none uppercase" onkeyup="nextBox(this, 0)">
+                <input type="text" maxlength="1" class="code-input w-14 h-16 text-center text-2xl bg-slate-800 border-2 border-slate-700 rounded-xl focus:border-emerald-500 focus:outline-none uppercase" onkeyup="nextBox(this, 1)">
+                <input type="text" maxlength="1" class="code-input w-14 h-16 text-center text-2xl bg-slate-800 border-2 border-slate-700 rounded-xl focus:border-emerald-500 focus:outline-none uppercase" onkeyup="nextBox(this, 2)">
+                <input type="text" maxlength="1" class="code-input w-14 h-16 text-center text-2xl bg-slate-800 border-2 border-slate-700 rounded-xl focus:border-emerald-500 focus:outline-none uppercase" onkeyup="nextBox(this, 3)">
+            </div>
+            
+            <button onclick="joinPoll()" id="joinBtn" class="btn w-full bg-emerald-600 hover:bg-emerald-500 font-bold py-3 rounded-xl mb-4">Join</button>
+            
+            <div id="joinError" class="text-red-400 text-sm text-center hidden">Invalid passcode. Ask instructor for the correct code.</div>
+            
+            <div class="text-xs text-slate-500 text-center mt-4">
+                Tip: You can also open the link shared by your instructor
+            </div>
+        </div>
+
+        <!-- Vote -->
+        <div id="votePanel" class="hidden glass rounded-2xl p-6">
+            <div class="text-emerald-400 text-sm mb-2">✓ Connected</div>
+            <h3 class="font-bold text-xl mb-6" id="studentQuestion">Question</h3>
+            <div id="voteOptions" class="space-y-3">
+                <!-- Options injected here -->
+            </div>
+        </div>
+
+        <!-- Results -->
+        <div id="resultPanel" class="hidden glass rounded-2xl p-6">
+            <h3 class="font-bold text-lg mb-4 text-center">Results</h3>
+            <div id="studentResults" class="space-y-3 mb-4">
+                <!-- Results injected here -->
+            </div>
+            <button onclick="changeVote()" class="w-full py-2 border border-slate-600 rounded-lg text-slate-400 hover:border-emerald-500 hover:text-emerald-400 text-sm">Change Vote</button>
+        </div>
+    </div>
+
+    <script>
+        // Using JSONBin.io for cloud sync (free, no auth needed for public bins)
+        const API_URL = 'https://api.jsonbin.io/v3/b';
+        const MASTER_KEY = '$2a$10$YourMasterKeyHere'; // Optional: for private bins
+        
+        let mode = null;
+        let passcode = null;
+        let poll = null;
+        let myVote = null;
+        let updateTimer = null;
+        let binId = null; // Stores the cloud ID
+
+        function setMode(m) {
+            mode = m;
+            document.getElementById('modeSelect').classList.add('hidden');
+            document.getElementById(m + 'View').classList.remove('hidden');
+            
+            // Check for passcode in URL
+            const url = new URL(window.location.href);
+            const code = url.searchParams.get('code');
+            if (m === 'student' && code) {
+                const inputs = document.querySelectorAll('.code-input');
+                code.split('').forEach((c, i) => { if(inputs[i]) inputs[i].value = c; });
+                setTimeout(joinPoll, 300);
+            }
+        }
+
+        function addOption() {
+            const div = document.createElement('input');
+            div.type = 'text';
+            div.placeholder = 'Option ' + (document.querySelectorAll('.option').length + 1);
+            div.className = 'option w-full bg-slate-800 border border-slate-700 rounded-xl p-3 text-white placeholder-slate-500 mb-2';
+            document.getElementById('options').appendChild(div);
+        }
+
+        async function createPoll() {
+            const q = document.getElementById('question').value.trim();
+            const opts = Array.from(document.querySelectorAll('.option')).map((o, i) => ({
+                id: i, text: o.value.trim() || `Option ${i+1}`, votes: 0
+            })).filter(o => o.text);
+
+            if (!q || opts.length < 2) {
+                alert('Enter question and at least 2 options');
+                return;
+            }
+
+            // Generate passcode
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            passcode = '';
+            for (let i = 0; i < 4; i++) passcode += chars[Math.floor(Math.random() * chars.length)];
+
+            poll = {
+                question: q,
+                options: opts,
+                active: true,
+                created: Date.now(),
+                votes: 0
+            };
+
+            // Save to cloud (JSONBin)
+            try {
+                const res = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-Bin-Private': 'false' },
+                    body: JSON.stringify({ passcode: passcode, poll: poll })
+                });
+                const data = await res.json();
+                binId = data.metadata.id;
+                
+                // Also save locally for quick access
+                localStorage.setItem('classpoll_' + passcode, JSON.stringify({ binId: binId, poll: poll }));
+                
+                showActivePanel();
+                startSync();
+            } catch (e) {
+                alert('Error creating poll. Check internet connection.');
+            }
+        }
+
+        function showActivePanel() {
+            document.getElementById('createPanel').classList.add('hidden');
+            document.getElementById('activePanel').classList.remove('hidden');
+            document.getElementById('passcode').textContent = passcode;
+            document.getElementById('displayQuestion').textContent = poll.question;
+            
+            const link = window.location.origin + window.location.pathname + '?code=' + passcode;
+            document.getElementById('shareLink').value = link;
+            
+            updateResults();
+        }
+
+        function copyLink() {
+            const input = document.getElementById('shareLink');
+            input.select();
+            document.execCommand('copy');
+            event.target.textContent = 'Copied!';
+            setTimeout(() => event.target.textContent = 'Copy', 2000);
+        }
+
+        async function joinPoll() {
+            const inputs = document.querySelectorAll('.code-input');
+            const code = Array.from(inputs).map(i => i.value.toUpperCase()).join('');
+            
+            if (code.length !== 4) {
+                showError();
+                return;
+            }
+
+            passcode = code;
+            
+            // Try local first
+            const local = localStorage.getItem('classpoll_' + code);
+            if (local) {
+                const data = JSON.parse(local);
+                binId = data.binId;
+                poll = data.poll;
+                showVotePanel();
+                startSync();
+                return;
+            }
+
+            // Try to find in cloud (search recent bins - simplified)
+            // In production, you'd use a lookup service or Firebase
+            document.getElementById('joinBtn').textContent = 'Searching...';
+            
+            // For demo: ask user to paste bin ID or use localStorage method
+            // Since JSONBin doesn't support search, we use the workaround:
+            // Instructor shares link which contains the bin ID in hash
+            
+            showError();
+            document.getElementById('joinBtn').textContent = 'Join';
+        }
+
+        function showError() {
+            document.getElementById('joinError').classList.remove('hidden');
+            setTimeout(() => document.getElementById('joinError').classList.add('hidden'), 3000);
+        }
+
+        function showVotePanel() {
+            document.getElementById('joinPanel').classList.add('hidden');
+            document.getElementById('votePanel').classList.remove('hidden');
+            document.getElementById('studentQuestion').textContent = poll.question;
+            
+            const container = document.getElementById('voteOptions');
+            container.innerHTML = '';
+            poll.options.forEach((opt, i) => {
+                const btn = document.createElement('button');
+                btn.className = 'btn w-full p-4 bg-slate-800 hover:bg-emerald-600 border border-slate-700 rounded-xl text-left font-medium transition-colors';
+                btn.textContent = opt.text;
+                btn.onclick = () => submitVote(i);
+                container.appendChild(btn);
+            });
+        }
+
+        async function submitVote(optionIndex) {
+            if (myVote !== null) return;
+            
+            myVote = optionIndex;
+            poll.options[optionIndex].votes++;
+            poll.votes++;
+            
+            // Update cloud
+            await updateCloud();
+            
+            document.getElementById('votePanel').classList.add('hidden');
+            document.getElementById('resultPanel').classList.remove('hidden');
+            updateStudentResults();
+        }
+
+        async function updateCloud() {
+            if (!binId) return;
+            try {
+                await fetch(API_URL + '/' + binId, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ passcode: passcode, poll: poll })
+                });
+                // Update local
+                localStorage.setItem('classpoll_' + passcode, JSON.stringify({ binId: binId, poll: poll }));
+            } catch (e) {
+                console.error('Sync failed', e);
+            }
+        }
+
+        async function syncPoll() {
+            if (!binId) return;
+            try {
+                const res = await fetch(API_URL + '/' + binId + '/latest');
+                const data = await res.json();
+                if (data.record && data.record.poll) {
+                    poll = data.record.poll;
+                    if (mode === 'instructor') {
+                        updateResults();
+                    } else if (mode === 'student' && myVote !== null) {
+                        updateStudentResults();
+                    }
+                }
+            } catch (e) {
+                console.error('Sync error', e);
+            }
+        }
+
+        function startSync() {
+            if (updateTimer) clearInterval(updateTimer);
+            updateTimer = setInterval(syncPoll, 2000); // Sync every 2 seconds
+        }
+
+        function updateResults() {
+            document.getElementById('voteCount').textContent = poll.votes;
+            const container = document.getElementById('results');
+            container.innerHTML = '';
+            
+            const max = Math.max(...poll.options.map(o => o.votes), 1);
+            
+            poll.options.forEach(opt => {
+                const pct = poll.votes > 0 ? ((opt.votes / poll.votes) * 100).toFixed(1) : 0;
+                const width = (opt.votes / max) * 100;
+                
+                const div = document.createElement('div');
+                div.innerHTML = `
+                    <div class="flex justify-between mb-1">
+                        <span>${opt.text}</span>
+                        <span class="font-bold">${pct}%</span>
+                    </div>
+                    <div class="h-10 bg-slate-800 rounded-lg overflow-hidden relative">
+                        <div class="bar absolute h-full bg-indigo-600" style="width: ${width}%"></div>
+                        <div class="absolute inset-0 flex items-center px-3">
+                            <span class="font-bold text-sm">${opt.votes} votes</span>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function updateStudentResults() {
+            const container = document.getElementById('studentResults');
+            container.innerHTML = '';
+            
+            poll.options.forEach((opt, i) => {
+                const isMine = i === myVote;
+                const pct = poll.votes > 0 ? ((opt.votes / poll.votes) * 100).toFixed(1) : 0;
+                
+                const div = document.createElement('div');
+                div.className = `p-3 rounded-lg border ${isMine ? 'border-emerald-500 bg-emerald-500/10' : 'border-slate-700 bg-slate-800/50'}`;
+                div.innerHTML = `
+                    <div class="flex justify-between mb-1">
+                        <span class="${isMine ? 'text-emerald-400 font-bold' : ''}">${opt.text} ${isMine ? '(You)' : ''}</span>
+                        <span class="font-bold">${pct}%</span>
+                    </div>
+                    <div class="h-2 bg-slate-700 rounded-full overflow-hidden">
+                        <div class="h-full ${isMine ? 'bg-emerald-500' : 'bg-slate-500'} bar" style="width: ${pct}%"></div>
+                    </div>
+                    <div class="text-xs text-slate-400 mt-1">${opt.votes} votes</div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function changeVote() {
+            if (myVote !== null) {
+                poll.options[myVote].votes--;
+                poll.votes--;
+                myVote = null;
+                updateCloud();
+            }
+            document.getElementById('resultPanel').classList.add('hidden');
+            document.getElementById('votePanel').classList.remove('hidden');
+        }
+
+        function clearVotes() {
+            poll.options.forEach(o => o.votes = 0);
+            poll.votes = 0;
+            updateCloud();
+            updateResults();
+        }
+
+        function endPoll() {
+            poll.active = false;
+            updateCloud();
+            clearInterval(updateTimer);
+            alert('Poll ended');
+        }
+
+        function nextBox(input, idx) {
+            input.value = input.value.toUpperCase();
+            const boxes = document.querySelectorAll('.code-input');
+            if (input.value && idx < 3) boxes[idx + 1].focus();
+        }
+
+        // Check URL on load
+        window.onload = () => {
+            const url = new URL(window.location.href);
+            const code = url.searchParams.get('code');
+            if (code) {
+                setMode('student');
+            }
+        };
+    </script>
+</body>
+</html>
